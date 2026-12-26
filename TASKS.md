@@ -34,6 +34,8 @@ Follow-up: migration script now aliases Neon-provided `DATABASE_URL_UNPOOLED` to
 
 Real-score request: CricketData key now configured. `GET /api/provider/matches` verified returning 25 provider records with real fixture score snapshots. Provider panel is being promoted as the primary home content; demo remains separately identified. Provider data is not delivery-by-delivery and freshness is subject to plan latency. Latest build/unit tests pass; provider integration is verified against current API response.
 
+Render fix: moved Vite, Tailwind and PostCSS build dependencies into `client.dependencies`; Render’s production install had omitted Vite, causing `sh: vite: not found`. Root lockfile refreshed. Local production build and 10 server + 1 client tests pass.
+
 Provider detail follow-up: added `GET /api/provider/matches/:id` using documented `match_scorecard` and `match_squad`; clickable provider match cards and detail page show only returned stats. Earlier real API check returned 25 matches; selected detail returned listing/squad but no scorecard. Current provider request later failed (quota/provider/network), UI shows safe unavailable state. No batter stats fabricated. Build and tests pass.
 
 Current production dependency audit (`npm audit --omit=dev`): 0 vulnerabilities. Full audit: 4 high findings in Prisma 6 development CLI transitive dependencies; fix offered is Prisma 7 major upgrade, not applied to avoid unsupported migration churn.
