@@ -10,7 +10,6 @@
   },
   "engines": { "node": ">=20.19.0" },
   "dependencies": {
-    "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.4.21",
     "axios": "^1.11.0",
     "lucide-react": "^0.468.0",
@@ -25,7 +24,6 @@
     "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^6.6.4",
     "@testing-library/react": "^16.3.0",
-    "@vitejs/plugin-react": "^4.7.0",
     "jsdom": "^29.1.1",
     "vitest": "^4.1.12"
   }

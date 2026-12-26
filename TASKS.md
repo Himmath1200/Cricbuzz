@@ -40,6 +40,8 @@ Render follow-up: added `render.yaml` blueprint with static and API services, fr
 
 Render static follow-up: removed duplicate YAML `envVars`; set static rootDir `client`, build `npm install --include=dev && npm run build`, publish `dist`. Local build/tests/E2E all pass. User’s log still only contains npm wrapper tail, not underlying Vite diagnostic.
 
+Render retry: removed `@vitejs/plugin-react` from Vite config and enabled Vite esbuild automatic JSX transform to eliminate a potential Node ESM plugin load failure on Linux. Clean lockfile refreshed. Local production build, 10 server + 1 client tests, and one Playwright dashboard flow pass. Render’s actual underlying diagnostic still not supplied.
+
 Provider detail follow-up: added `GET /api/provider/matches/:id` using documented `match_scorecard` and `match_squad`; clickable provider match cards and detail page show only returned stats. Earlier real API check returned 25 matches; selected detail returned listing/squad but no scorecard. Current provider request later failed (quota/provider/network), UI shows safe unavailable state. No batter stats fabricated. Build and tests pass.
 
 Current production dependency audit (`npm audit --omit=dev`): 0 vulnerabilities. Full audit: 4 high findings in Prisma 6 development CLI transitive dependencies; fix offered is Prisma 7 major upgrade, not applied to avoid unsupported migration churn.
