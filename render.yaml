@@ -3,7 +3,7 @@ services:
     name: krikbuzz-api
     runtime: node
     plan: free
-    buildCommand: npm install --include=dev && npm run db:generate -w server
+    buildCommand: npm install --include=dev
     startCommand: npm run start -w server
     healthCheckPath: /api/health/ready
     envVars:

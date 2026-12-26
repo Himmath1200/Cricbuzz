@@ -44,6 +44,8 @@ Render retry: removed `@vitejs/plugin-react` from Vite config and enabled Vite e
 
 Render API crash fix: logs showed Prisma Client was never generated in the deployment install. Blueprint explicitly runs `npm run db:generate -w server`; Prisma CLI/client pinned to 6.19.3 and Node 22.x pinned to avoid Render Node 26 incompatibility. Local Prisma generate hit Windows EPERM due active query-engine file; Render Linux build will generate fresh artifact. Build, 10 server tests, 1 client test, and 1 E2E pass.
 
+Render deployment retry showed generated Prisma client was not present at runtime despite the build-step generation. Moved generation into API start command (`npm run db:generate && node src/index.js`) so it is generated in the deployed runtime before importing the server. Local build, 10 server + 1 client tests, and E2E pass; Render redeploy is required to verify.
+
 Provider detail follow-up: added `GET /api/provider/matches/:id` using documented `match_scorecard` and `match_squad`; clickable provider match cards and detail page show only returned stats. Earlier real API check returned 25 matches; selected detail returned listing/squad but no scorecard. Current provider request later failed (quota/provider/network), UI shows safe unavailable state. No batter stats fabricated. Build and tests pass.
 
 Current production dependency audit (`npm audit --omit=dev`): 0 vulnerabilities. Full audit: 4 high findings in Prisma 6 development CLI transitive dependencies; fix offered is Prisma 7 major upgrade, not applied to avoid unsupported migration churn.
