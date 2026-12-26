@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: krikbuzz-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev
+    startCommand: npm run start -w server
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: SIMULATOR_INTERVAL_MS
+        value: "3000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: CRICKET_DATA_API_KEY
+        sync: false
+  - type: web
+    name: krikbuzz-web
+    runtime: static
+    buildCommand: npm install --include=dev && npm run build:web
+    staticPublishPath: client/dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_WS_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

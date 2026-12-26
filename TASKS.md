@@ -36,6 +36,8 @@ Real-score request: CricketData key now configured. `GET /api/provider/matches` 
 
 Render fix: moved Vite, Tailwind and PostCSS build dependencies into `client.dependencies`; Render’s production install had omitted Vite, causing `sh: vite: not found`. Root lockfile refreshed. Local production build and 10 server + 1 client tests pass.
 
+Render follow-up: added `render.yaml` blueprint with static and API services, frontend `VITE_API_URL`/`VITE_WS_URL`, web rewrite fallback, and `npm install --include=dev`. Latest local verification: build passed, 10 server + 1 client tests passed, Playwright 1 passed. A previous local `npm ci` was blocked by locked Windows esbuild; recovered via normal install and Prisma regenerate.
+
 Provider detail follow-up: added `GET /api/provider/matches/:id` using documented `match_scorecard` and `match_squad`; clickable provider match cards and detail page show only returned stats. Earlier real API check returned 25 matches; selected detail returned listing/squad but no scorecard. Current provider request later failed (quota/provider/network), UI shows safe unavailable state. No batter stats fabricated. Build and tests pass.
 
 Current production dependency audit (`npm audit --omit=dev`): 0 vulnerabilities. Full audit: 4 high findings in Prisma 6 development CLI transitive dependencies; fix offered is Prisma 7 major upgrade, not applied to avoid unsupported migration churn.

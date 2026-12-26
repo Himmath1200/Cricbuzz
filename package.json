@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web -c green,blue \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
+    "build:web": "npm run build -w client",
     "test": "npm run test -w server && npm run test -w client",
     "db:migrate": "npm run db:migrate -w server",
     "db:seed": "npm run db:seed -w server",
