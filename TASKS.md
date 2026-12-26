@@ -48,7 +48,7 @@ Render deployment retry showed generated Prisma client was not present at runtim
 
 Single-origin deployment: Render blueprint now creates only the Node service. It builds Vite assets in `client/dist`; Express serves the SPA at `/` and deep links. Set `PUBLIC_URL` to Render service origin. This directly fixes opening API root and needing no separate frontend platform. Deploy verification pending.
 
-Signup handling: unexpected create failures now log only Prisma error code/name server-side and return a generic safe account error; Neon connection/schema errors return a specific 503; duplicate email returns 409. No credentials, email payloads, or DB internals are sent to browser. Local build/tests pass; deployed Neon signup requires verification on Render.
+Signup handling: fixed Prisma validation root cause: request `password` was spread into User create data even though model requires `passwordHash`. Now explicit safe field mapping; plaintext password never reaches Prisma. Unexpected failures log error code/name only; Neon failures 503; duplicate email 409. Needs Render redeploy for live signup verification.
 
 Render auth: set Express `trust proxy` to one hop to satisfy Render’s forwarded client IP and express-rate-limit. Prisma Client regenerated locally. Signup now checks generated `user.create` availability at startup. Build/unit/E2E pass; deployed validation error still cannot be reproduced without Render-side details.
 
