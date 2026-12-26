@@ -80,7 +80,7 @@ Deploy the client as a static Vite build and the server as an always-on Node ser
 
 Render frontend build: Vite/Tailwind/build packages live in `client.dependencies` so a production workspace install keeps the client build available. Render build command should be `npm install && npm run build`; start API with `npm run start -w server`.
 
-Render blueprint `render.yaml` creates API and static web services. Static service root directory is `client`, build command is `npm install --include=dev && npm run build`, publish directory is `dist`. Set static-service `VITE_API_URL` to API public `https://...onrender.com` and `VITE_WS_URL` to same host with `wss://`. These are build-time values; redeploy static after setting. Set API `CLIENT_URL` to static public URL.
+Render blueprint `render.yaml` creates API and static web services. API build runs `npm install --include=dev && npm run db:generate -w server` to explicitly generate Prisma Client before start. Static root is `client`, build command `npm install --include=dev && npm run build`, publish directory `dist`. Set static `VITE_API_URL` to API public `https://...onrender.com` and `VITE_WS_URL` to same host with `wss://`. These are build-time values; redeploy static after setting. Set API `CLIENT_URL` to static public URL. Node is pinned to 22.x, matching Prisma 6 support.
 
 For Render JWT environment variable, generate a secret locally in PowerShell with `$bytes = [Security.Cryptography.RandomNumberGenerator]::GetBytes(48); [Convert]::ToBase64String($bytes)` and paste the resulting single line into Render’s `JWT_SECRET` field. Keep it private; never add it to source control or Vite variables. Changing it invalidates all existing login tokens.
 
