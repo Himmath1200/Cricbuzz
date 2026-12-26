@@ -50,6 +50,8 @@ Single-origin deployment: Render blueprint now creates only the Node service. It
 
 Signup handling: unexpected create failures now log only Prisma error code/name server-side and return a generic safe account error; Neon connection/schema errors return a specific 503; duplicate email returns 409. No credentials, email payloads, or DB internals are sent to browser. Local build/tests pass; deployed Neon signup requires verification on Render.
 
+Render auth: set Express `trust proxy` to one hop to satisfy Render’s forwarded client IP and express-rate-limit. Prisma Client regenerated locally. Signup now checks generated `user.create` availability at startup. Build/unit/E2E pass; deployed validation error still cannot be reproduced without Render-side details.
+
 Provider detail follow-up: added `GET /api/provider/matches/:id` using documented `match_scorecard` and `match_squad`; clickable provider match cards and detail page show only returned stats. Earlier real API check returned 25 matches; selected detail returned listing/squad but no scorecard. Current provider request later failed (quota/provider/network), UI shows safe unavailable state. No batter stats fabricated. Build and tests pass.
 
 Current production dependency audit (`npm audit --omit=dev`): 0 vulnerabilities. Full audit: 4 high findings in Prisma 6 development CLI transitive dependencies; fix offered is Prisma 7 major upgrade, not applied to avoid unsupported migration churn.

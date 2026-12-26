@@ -25,7 +25,9 @@ import { currentMatches, matchDetails } from './services/cricket-provider.js';
 
 const adapter = process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('placeholder.invalid') ? new PrismaNeon({ connectionString: process.env.DATABASE_URL, max: 10 }, { schema: 'public', onPoolError: error => console.error('Neon pool error:', error.message) }) : undefined;
 const prisma = new PrismaClient(adapter ? { adapter } : {});
+if (!prisma.user || typeof prisma.user.create !== 'function') throw new Error('Generated Prisma Client does not match schema User model. Run npm run db:generate -w server.');
 const app = express();
+app.set('trust proxy', 1);
 app.use(helmet()); app.use(cors({ origin: (origin, callback) => { const sameOrigin=`${process.env.NODE_ENV==='production'?'https':'http'}://${process.env.PUBLIC_URL || ''}`; const allowed=new Set([process.env.CLIENT_URL,'http://localhost:5173',sameOrigin].filter(Boolean)); callback(null,!origin||allowed.has(origin)); } })); app.use(express.json({ limit: '32kb' }));
 const authLimiter = rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: true, legacyHeaders: false });
 const JWT = process.env.JWT_SECRET;
