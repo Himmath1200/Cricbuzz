@@ -76,11 +76,11 @@ The load script samples 50 clients for 15 seconds, reporting delivery counts, es
 
 ## Deployment and limits
 
-Deploy the client as a static Vite build and the server as an always-on Node service with WebSocket support. Configure hosted PostgreSQL `DATABASE_URL`, strong `JWT_SECRET`, `CLIENT_URL`, and admin credentials. A single-process simulator and in-memory fanout/rate limit are development-scale: multiple gateways need a singleton simulator lock, Redis Pub/Sub, shared rate limits, connection pooling, and replay from PostgreSQL. 100,000 concurrent fans have not been tested; memory, socket limits, egress, event fan-out, slow consumers, replay query load, chat throughput and AI quotas become bottlenecks.
+Deploy on Render as a single Node Web Service serving the frontend, API and WebSocket from one origin. Set Neon `DATABASE_URL`/`DIRECT_URL`, strong `JWT_SECRET`, `PUBLIC_URL` to the service origin and other backend credentials. Express serves `client/dist` at `/`; no second frontend host is required. A single-process simulator and in-memory fanout/rate limit are development-scale; 100,000 concurrent fans have not been tested.
 
 Render frontend build: Vite/Tailwind/build packages live in `client.dependencies` so a production workspace install keeps the client build available. Render build command should be `npm install && npm run build`; start API with `npm run start -w server`.
 
-Render blueprint `render.yaml` creates API and static web services. API build runs `npm install --include=dev && npm run db:generate -w server` to explicitly generate Prisma Client before start. Static root is `client`, build command `npm install --include=dev && npm run build`, publish directory `dist`. Set static `VITE_API_URL` to API public `https://...onrender.com` and `VITE_WS_URL` to same host with `wss://`. These are build-time values; redeploy static after setting. Set API `CLIENT_URL` to static public URL. Node is pinned to 22.x, matching Prisma 6 support.
+Render blueprint `render.yaml` creates one Node service. Build runs `npm install --include=dev && npm run build && npm run db:generate -w server`; start generates Prisma Client again before launching. Set `PUBLIC_URL` to the service public origin. Node is pinned to 22.x, matching Prisma 6 support.
 
 For Render JWT environment variable, generate a secret locally in PowerShell with `$bytes = [Security.Cryptography.RandomNumberGenerator]::GetBytes(48); [Convert]::ToBase64String($bytes)` and paste the resulting single line into Render’s `JWT_SECRET` field. Keep it private; never add it to source control or Vite variables. Changing it invalidates all existing login tokens.
 

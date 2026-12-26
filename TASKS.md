@@ -46,6 +46,8 @@ Render API crash fix: logs showed Prisma Client was never generated in the deplo
 
 Render deployment retry showed generated Prisma client was not present at runtime despite the build-step generation. Moved generation into API start command (`npm run db:generate && node src/index.js`) so it is generated in the deployed runtime before importing the server. Local build, 10 server + 1 client tests, and E2E pass; Render redeploy is required to verify.
 
+Single-origin deployment: Render blueprint now creates only the Node service. It builds Vite assets in `client/dist`; Express serves the SPA at `/` and deep links. Set `PUBLIC_URL` to Render service origin. This directly fixes opening API root and needing no separate frontend platform. Deploy verification pending.
+
 Provider detail follow-up: added `GET /api/provider/matches/:id` using documented `match_scorecard` and `match_squad`; clickable provider match cards and detail page show only returned stats. Earlier real API check returned 25 matches; selected detail returned listing/squad but no scorecard. Current provider request later failed (quota/provider/network), UI shows safe unavailable state. No batter stats fabricated. Build and tests pass.
 
 Current production dependency audit (`npm audit --omit=dev`): 0 vulnerabilities. Full audit: 4 high findings in Prisma 6 development CLI transitive dependencies; fix offered is Prisma 7 major upgrade, not applied to avoid unsupported migration churn.
