@@ -149,3 +149,10 @@ model InningsSummary {
 
   @@unique([matchId, innings])
 }
+
+// Saved cricket provider responses, to stay inside the daily request quota.
+model ProviderCache {
+  key       String   @id
+  data      Json
+  fetchedAt DateTime
+}

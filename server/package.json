@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/index.js",
-    "start": "npm run db:generate && node src/index.js",
+    "start": "npm run db:generate && (npm run db:migrate || echo Migration skipped) && node src/index.js",
     "db:generate": "prisma generate --schema prisma/schema.prisma",
     "db:migrate": "node scripts/db-migrate.js",
     "db:migrate:deploy": "prisma migrate deploy",

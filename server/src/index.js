@@ -15,7 +15,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { nextDelivery, weightedOutcome } from './simulator/engine.js';
 import { inningsStart, withSquads } from './simulator/teams.js';
 import { aiConfigured, commentary as generateCommentary, factualFallback, moderate, naturalAnswer, inningsSummary } from './ai/gemini.js';
-import { currentMatches, matchDetails } from './services/cricket-provider.js';
+import { currentMatches, matchDetails, useStore } from './services/cricket-provider.js';
 import { answerQuestion, INSUFFICIENT } from './services/ask.js';
 import { buildInnings } from './services/scorecard.js';
 
@@ -23,6 +23,12 @@ import { buildInnings } from './services/scorecard.js';
 const isNeon = /\.neon\.tech[:/?]/.test(process.env.DATABASE_URL || '');
 const adapter = isNeon ? new PrismaNeon({ connectionString: process.env.DATABASE_URL, max: 10 }, { schema: 'public', onPoolError: error => console.error('Neon pool error:', error.message) }) : undefined;
 const prisma = new PrismaClient(adapter ? { adapter } : {});
+
+// Keeps real-match responses across restarts, so a restart does not spend the daily API quota again.
+if (process.env.NODE_ENV !== 'test') useStore({
+  load: async key => { const row = await prisma.providerCache.findUnique({ where: { key } }); return row && { data: row.data, at: row.fetchedAt.getTime() }; },
+  save: async (key, { data, at }) => { const fields = { data, fetchedAt: new Date(at) }; await prisma.providerCache.upsert({ where: { key }, update: fields, create: { key, ...fields } }); },
+});
 
 const isProduction = process.env.NODE_ENV === 'production';
 const JWT = process.env.JWT_SECRET;
@@ -46,6 +52,8 @@ app.use(express.json({ limit: '32kb' }));
 
 const authLimiter = rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts. Try again in a minute.' } });
 const askLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many questions. Try again in a minute.' } });
+// Each new match opened costs provider requests, so one visitor cannot drain the quota.
+const detailLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many matches opened. Try again in a minute.' } });
 const fail = (res, status, error) => res.status(status).json({ error });
 function auth(req, res, next) {
   try {
@@ -112,8 +120,9 @@ app.get('/api/provider/matches', async (_req, res) => {
   try { res.json(await currentMatches()); }
   catch { res.status(502).json({ configured: true, error: 'Cricket provider request failed. Check key, quota, and provider availability.' }); }
 });
-app.get('/api/provider/matches/:id', async (req, res) => {
+app.get('/api/provider/matches/:id', detailLimiter, async (req, res) => {
   if (!req.params.id.trim()) return fail(res, 400, 'Match ID is required');
+  if (!/^[\w-]{1,64}$/.test(req.params.id)) return fail(res, 400, 'Invalid match ID');
   try { res.json(await matchDetails(req.params.id)); }
   catch { fail(res, 502, 'Provider match details unavailable. Check provider plan, quota and match ID.'); }
 });

@@ -15,3 +15,69 @@ describe('simulated scorecard',()=>{it('does not count a wide as a ball faced',(
 
 import { toMatch, sortMatches } from '../src/services/cricket-provider.js';
 describe('provider match list',()=>{const row=(id,extra)=>toMatch({id,teams:['A','B'],...extra});it('classifies and lists live matches first',()=>{const list=sortMatches([row('1',{status:'Match starts at 9'}),row('2',{matchStarted:true,matchEnded:true,status:'A won by 2 runs'}),row('3',{matchStarted:true,status:'A opt to bat'}),row('3',{matchStarted:true,status:'A opt to bat'})]);expect(list.map(m=>[m.id,m.state])).toEqual([['3','live'],['2','result'],['1','upcoming']]);});it('only accepts badge images from the provider host',()=>{const m=row('4',{teamInfo:[{name:'A',shortname:'AA',img:'https://g.cricapi.com/a.webp'},{name:'B',img:'https://evil.example/x.png'}]});expect(m.teamInfo[0].logo).toBe('https://g.cricapi.com/a.webp');expect(m.teamInfo[1].logo).toBeNull();});});
+
+import { afterEach, beforeEach, vi } from 'vitest';
+import { currentMatches, matchDetails, resetProviderCache, useStore } from '../src/services/cricket-provider.js';
+describe('provider quota saver', () => {
+  const MIN = 60_000;
+  let calls, rows, hits, failing, saved;
+  const store = { load: async key => saved.get(key) || null, save: async (key, entry) => { saved.set(key, entry); } };
+  const advance = minutes => vi.setSystemTime(Date.now() + minutes * MIN);
+  beforeEach(() => {
+    resetProviderCache(); calls = []; saved = new Map(); hits = 1; failing = false;
+    rows = [{ id: 'm1', teams: ['A', 'B'], matchStarted: true, status: 'A opt to bat' }];
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-27T06:00:00Z'));
+    vi.stubEnv('CRICKET_DATA_API_KEY', 'test'); vi.stubEnv('CRICKET_DATA_CACHE_MS', '');
+    vi.stubGlobal('fetch', async url => {
+      const resource = url.pathname.split('/').pop(); calls.push(resource);
+      const body = failing ? { status: 'failure', reason: 'hits today exceeded hits limit' }
+        : { status: 'success', info: { hitsToday: hits, hitsLimit: 100 }, data: resource === 'currentMatches' ? rows : resource === 'match_squad' ? [{ teamName: 'A', players: [] }] : { id: 'm1', name: 'A v B', scorecard: [] } };
+      return { ok: true, json: async () => body };
+    });
+    useStore(store);
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); resetProviderCache(); });
+
+  it('shares one request between visitors and waits 20 minutes while live', async () => {
+    await Promise.all([currentMatches(), currentMatches(), currentMatches()]);
+    advance(19); await currentMatches();
+    expect(calls).toHaveLength(1);
+    advance(2); await currentMatches();
+    expect(calls).toHaveLength(2);
+  });
+  it('refreshes hourly when nothing is live', async () => {
+    rows = [{ id: 'm1', teams: ['A', 'B'], matchEnded: true, status: 'A won' }];
+    await currentMatches(); advance(59); await currentMatches();
+    expect(calls).toHaveLength(1);
+  });
+  it('slows down when most of the daily requests are used', async () => {
+    hits = 80; await currentMatches(); advance(30); await currentMatches();
+    expect(calls).toHaveLength(1);
+  });
+  it('reuses the saved copy after a restart', async () => {
+    await currentMatches(); resetProviderCache(); useStore(store);
+    expect((await currentMatches()).matches).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+  });
+  it('serves the old list and stops calling once the quota is exhausted', async () => {
+    await currentMatches(); failing = true; advance(21);
+    expect((await currentMatches()).matches).toHaveLength(1);
+    advance(30); await currentMatches();
+    expect(calls).toHaveLength(2);
+  });
+  it('keeps a finished scorecard for a day', async () => {
+    rows = [{ id: 'm1', teams: ['A', 'B'], matchEnded: true, status: 'A won' }];
+    await matchDetails('m1'); const used = calls.length;
+    advance(23 * 60); await matchDetails('m1');
+    expect(calls).toHaveLength(used);
+  });
+  it('does not ask for the squad again when refreshing a live match', async () => {
+    await matchDetails('m1'); advance(21); await matchDetails('m1');
+    expect(calls.filter(name => name === 'match_squad')).toHaveLength(1);
+    expect(calls.filter(name => name === 'match_scorecard')).toHaveLength(2);
+  });
+  it('still works when the database table is missing', async () => {
+    useStore({ load: async () => { throw new Error('P2021'); }, save: async () => { throw new Error('P2021'); } });
+    expect((await currentMatches()).matches).toHaveLength(1);
+  });
+});
