@@ -114,7 +114,7 @@ a.match-card:hover { border-color: var(--brand); }
 .tabs button { flex: 1 0 auto; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .tabs button.selected { color: var(--brand); border-bottom-color: var(--brand); }
 .match-grid { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
-.match-content, .match-aside, .provider-detail-card, .auth-form { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); min-width: 0; }
+.match-content, .match-aside, .provider-detail-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); min-width: 0; }
 .content-heading h2 { margin: 0 0 8px; font-size: 18px; font-weight: 800; }
 .match-aside h3 { margin: 0; font-weight: 800; }
 .match-aside dt { margin-top: 12px; font-size: 12px; color: var(--muted); }
@@ -191,21 +191,47 @@ a.match-card:hover { border-color: var(--brand); }
 .squad-team span { font-size: 14px; color: var(--muted); }
 
 /* Account and admin */
-.auth-page { max-width: 420px; margin: 0 auto; padding: 36px 18px 56px; }
-.auth-art { text-align: center; margin-bottom: 18px; }
-.auth-art .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--brand); }
-.auth-art h1 { margin: 4px 0; font-size: 30px; font-weight: 800; }
-.auth-art p { margin: 0; color: var(--muted); }
-.auth-form { display: flex; flex-direction: column; gap: 14px; padding: 22px; }
-.auth-form label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 14px; }
+.auth-page { max-width: 940px; margin: 0 auto; padding: 36px 18px 56px; }
+.auth-card { display: grid; grid-template-columns: 1fr 1.1fr; background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: 0 18px 50px #0b23191a; }
+.auth-brand { display: flex; flex-direction: column; justify-content: center; padding: 40px 34px; color: #fff; background: radial-gradient(circle at 85% 12%, #c7f36b33 0, transparent 42%), linear-gradient(155deg, var(--brand), var(--brand-dark)); }
+.auth-brand .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--accent); }
+.auth-brand h2 { margin: 10px 0 26px; font-family: Manrope, sans-serif; font-size: 29px; line-height: 1.2; font-weight: 800; }
+.auth-brand ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.auth-brand li { display: flex; align-items: center; gap: 12px; color: #dcece5; }
+.auth-brand li svg { flex: none; color: var(--accent); }
+.auth-panel { padding: 36px 34px; min-width: 0; }
+.auth-art { margin-bottom: 20px; }
+.auth-art h1 { margin: 0 0 4px; font-size: 28px; font-weight: 800; }
+.auth-art p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
 .auth-form p { margin: 0; text-align: center; font-size: 14px; }
 .auth-form p a { color: var(--brand); font-weight: 700; }
+.auth-form input { padding: 13px 14px; }
+.auth-form input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px #0a6b4d26; outline: none; }
+.auth-form .primary { padding: 13px; font-size: 16px; }
+.auth-form .primary:not(:disabled):hover { background: var(--brand-dark); }
+.password-field { display: flex; position: relative; }
+.password-field input { padding-right: 46px; }
+.password-field button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 9px; color: var(--muted); display: grid; }
 .auth-form .form-error, .form-error { color: var(--live); font-weight: 600; }
+
+.site-footer { border-top: 1px solid var(--line); background: var(--card); padding: 26px max(20px, calc((100vw - 1120px) / 2)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.site-footer b { color: var(--brand); }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 20px; font-weight: 600; font-size: 14px; }
+.site-footer small { color: var(--muted); }
+a.match-card, .show-more, .chips button, .cta, .signup { transition: transform .15s, box-shadow .15s, background-color .15s, border-color .15s; }
+a.match-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px #0b23191f; }
 
 @media (max-width: 860px) {
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .top { height: 56px; padding: 0 14px; gap: 10px; }
   .top nav { display: none; }
+  .auth-page { padding: 14px 12px 28px; }
+  .auth-card { grid-template-columns: minmax(0, 1fr); }
+  .auth-brand { display: none; }
+  .auth-panel { padding: 24px 18px; }
+  .site-footer { flex-direction: column; text-align: center; padding: 22px 16px; }
   .home, .match-page { padding: 12px 12px 24px; }
   .home { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .demo-panel { position: static; }
@@ -240,6 +266,13 @@ a.match-card:hover { border-color: var(--brand); }
 .divider { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .forgot-link { align-self: flex-end; margin-top: -6px; font-size: 14px; font-weight: 700; color: var(--brand); }
-.auth-form .code-input { text-align: center; font-size: 24px; letter-spacing: .4em; }
+.auth-form .code-input { text-align: center; font-size: 28px; font-weight: 700; letter-spacing: .5em; padding-left: .5em; }
 .link-button { background: none; border: 0; padding: 0; color: var(--brand); font-weight: 700; }
 .form-success { color: var(--brand); font-weight: 600; }
+
+.policy { max-width: 720px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 22px; overflow-wrap: anywhere; }
+.policy h1 { margin: 0; font-size: 28px; font-weight: 800; }
+.policy h2 { margin: 22px 0 6px; font-size: 18px; font-weight: 800; }
+.policy ul { list-style: disc; padding-left: 20px; display: grid; gap: 6px; }
+.policy p { margin: 8px 0; }
+.policy a { color: var(--brand); font-weight: 700; }

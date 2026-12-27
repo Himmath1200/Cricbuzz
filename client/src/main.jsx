@@ -4,6 +4,7 @@ import { Page } from './components';
 import Home from './pages/Home';
 import MatchPage from './pages/MatchPage';
 import RealMatch from './pages/RealMatch';
+import Privacy from './pages/Privacy';
 import { AdminPage, AuthPage, ForgotPage, ResetPage } from './pages/Account';
 import './styles.css';
 
@@ -20,6 +21,7 @@ createRoot(document.getElementById('root')).render(
       <Route path="/signup" element={<AuthPage signup />} />
       <Route path="/forgot-password" element={<ForgotPage />} />
       <Route path="/reset-password" element={<ResetPage />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   </BrowserRouter>,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, MessagesSquare, Target, Trophy } from 'lucide-react';
 import { api, clearSession, errorText, saveSession } from '../api';
 import { Page } from '../components';
 
@@ -18,16 +19,71 @@ function useSubmit() {
 }
 const fields = event => { event.preventDefault(); return Object.fromEntries(new FormData(event.currentTarget)); };
 
+const PERKS = [[Target, 'Predict every over and earn points'], [Trophy, 'Climb the fan leaderboard'], [MessagesSquare, 'Chat with other fans during the match']];
+
 function AuthShell({ title, subtitle, children }) {
   return (
     <Page className="auth-page">
-      <div className="auth-art">
-        <span className="eyebrow">FAN ACCOUNT</span>
-        <h1>{title}</h1>
-        <p>{subtitle}</p>
+      <div className="auth-card">
+        <aside className="auth-brand">
+          <span className="eyebrow">KRIKBUZZ LIVE</span>
+          <h2>Every ball, with you in the game.</h2>
+          <ul>{PERKS.map(([Icon, text]) => <li key={text}><Icon size={20} aria-hidden="true" />{text}</li>)}</ul>
+        </aside>
+        <div className="auth-panel">
+          <div className="auth-art">
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
+          </div>
+          {children}
+        </div>
       </div>
-      {children}
     </Page>
+  );
+}
+
+function PasswordField({ label, ...input }) {
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <label>{label}
+      <span className="password-field">
+        <input type={shown ? 'text' : 'password'} required maxLength="128" {...input} />
+        <button type="button" onClick={() => setShown(value => !value)} aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown}><Icon size={18} /></button>
+      </span>
+    </label>
+  );
+}
+
+// The emailed code step, used after both sign-up and password login.
+function CodeStep({ pending, onSignedIn, onBack }) {
+  const { error, setError, busy, run } = useSubmit();
+  const [notice, setNotice] = useState('');
+  const [wait, setWait] = useState(60);
+  useEffect(() => {
+    if (!wait) return undefined;
+    const timer = setTimeout(() => setWait(value => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+  const verify = event => {
+    const { code } = fields(event);
+    run(async () => onSignedIn((await api.post('/auth/verify', { ticket: pending.ticket, code })).data));
+  };
+  const resend = () => run(async () => {
+    setNotice('');
+    setNotice((await api.post('/auth/resend', { ticket: pending.ticket })).data.message);
+    setWait(60);
+  });
+  return (
+    <AuthShell title="Check your email" subtitle={`We sent a 6-digit code to ${pending.email}. Look in spam if it is not in your inbox.`}>
+      <form className="auth-form" onSubmit={verify}>
+        <label>Verification code<input className="code-input" name="code" required inputMode="numeric" pattern="[0-9]{6}" maxLength="6" autoComplete="one-time-code" placeholder="••••••" autoFocus onChange={() => setError('')} /></label>
+        {notice && <p className="form-success" role="status">{notice}</p>}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : 'Verify and continue'}</button>
+        <p><button type="button" className="link-button" disabled={busy || wait > 0} onClick={resend}>{wait ? `Resend in ${wait}s` : 'Send a new code'}</button> · <button type="button" className="link-button" onClick={onBack}>Go back</button></p>
+      </form>
+    </AuthShell>
   );
 }
 
@@ -58,10 +114,9 @@ export function AuthPage({ signup = false }) {
   const { error, setError, busy, run } = useSubmit();
   const [config, setConfig] = useState(null);
   const [pending, setPending] = useState(null);
-  const [notice, setNotice] = useState('');
   const navigate = useNavigate();
   useEffect(() => { api.get('/auth/config').then(response => setConfig(response.data)).catch(() => {}); }, []);
-  useEffect(() => { setPending(null); setError(''); setNotice(''); }, [signup, setError]);
+  useEffect(() => { setPending(null); setError(''); }, [signup, setError]);
 
   const signIn = data => { saveSession(data); navigate('/match/demo'); };
   const submit = event => {
@@ -71,25 +126,7 @@ export function AuthPage({ signup = false }) {
       if (data.verify) setPending(data); else signIn(data);
     });
   };
-  const verify = event => {
-    const { code } = fields(event);
-    run(async () => signIn((await api.post('/auth/signup/verify', { ticket: pending.ticket, code })).data));
-  };
-  const resend = () => run(async () => setNotice((await api.post('/auth/signup/resend', { ticket: pending.ticket })).data.message));
-
-  if (pending) {
-    return (
-      <AuthShell title="Check your email" subtitle={`We sent a 6-digit code to ${pending.email}. Look in spam if it is not in your inbox.`}>
-        <form className="auth-form" onSubmit={verify} key="verify">
-          <label>Verification code<input className="code-input" name="code" required inputMode="numeric" pattern="[0-9]{6}" maxLength="6" autoComplete="one-time-code" autoFocus /></label>
-          {notice && <p className="form-success" role="status">{notice}</p>}
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button disabled={busy}>{busy ? 'Please wait…' : 'Verify and continue'}</button>
-          <p><button type="button" className="link-button" disabled={busy} onClick={resend}>Send a new code</button> · <button type="button" className="link-button" onClick={() => { setPending(null); setError(''); setNotice(''); }}>Change email</button></p>
-        </form>
-      </AuthShell>
-    );
-  }
+  if (pending) return <CodeStep pending={pending} onSignedIn={signIn} onBack={() => setPending(null)} />;
   return (
     <AuthShell title={signup ? 'Join the stands' : 'Welcome back'} subtitle="Predict overs, climb the leaderboard and chat with other fans.">
       <form className="auth-form" onSubmit={submit} key={signup ? 'signup' : 'login'}>
@@ -101,11 +138,11 @@ export function AuthPage({ signup = false }) {
         )}
         {signup && <label>Name<input name="name" required maxLength="60" autoComplete="name" /></label>}
         <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-        <label>Password<input name="password" type="password" required minLength={signup ? 8 : 1} maxLength="128" autoComplete={signup ? 'new-password' : 'current-password'} /></label>
+        <PasswordField label="Password" name="password" minLength={signup ? 8 : 1} autoComplete={signup ? 'new-password' : 'current-password'} />
         {signup && <small className="muted-copy">At least 8 characters.</small>}
         {!signup && <Link className="forgot-link" to="/forgot-password">Forgot password?</Link>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</button>
+        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</button>
         <p>{signup ? 'Already registered? ' : 'New fan? '}<Link to={signup ? '/login' : '/signup'}>{signup ? 'Log in' : 'Create an account'}</Link></p>
       </form>
     </AuthShell>
@@ -125,7 +162,7 @@ export function ForgotPage() {
         <label>Email<input name="email" type="email" required autoComplete="email" /></label>
         {message && <p className="form-success" role="status">{message}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</button>
+        <button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</button>
         <p><Link to="/login">Back to log in</Link></p>
       </form>
     </AuthShell>
@@ -150,10 +187,10 @@ export function ResetPage() {
       <form className="auth-form" onSubmit={submit}>
         {done ? <p className="form-success" role="status">{done}</p> : !token ? <p className="form-error">Open this page from the link in your email.</p> : (
           <>
-            <label>New password<input name="password" type="password" required minLength="8" maxLength="128" autoComplete="new-password" /></label>
-            <label>Repeat password<input name="confirm" type="password" required minLength="8" maxLength="128" autoComplete="new-password" /></label>
+            <PasswordField label="New password" name="password" minLength="8" autoComplete="new-password" />
+            <PasswordField label="Repeat password" name="confirm" minLength="8" autoComplete="new-password" />
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+            <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
           </>
         )}
         <p><Link to="/login">Go to log in</Link> · <Link to="/forgot-password">Request a new link</Link></p>

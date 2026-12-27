@@ -79,6 +79,7 @@ Passwords use bcrypt cost 12; signup fixes role to fan; tokens are JWT; admin au
 ## Accounts
 
 - **Sign-up codes and password reset** need the mail relay in `docs/mail-relay.gs` plus `MAIL_WEBHOOK_URL`, `MAIL_WEBHOOK_SECRET` and `PUBLIC_URL`. Without it, sign-up works without a code and password reset is unavailable.
+- With the relay set up, password login is followed by an emailed code (Google sign-in is not). Each sign-up, login and reset uses one of Gmail's roughly 100 daily emails.
 - **Google sign-in** needs `GOOGLE_CLIENT_ID` (Google Cloud Console > Credentials > OAuth client ID > Web application), with the site URL under Authorised JavaScript origins. The button is hidden without it.
 - Codes last 10 minutes (5 tries); reset links last 30 minutes, work once and sign out older sessions.
 - After pulling schema changes, run `npm run db:migrate` before `npm run dev`.

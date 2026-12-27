@@ -48,21 +48,32 @@ export async function googleSignIn(prisma, profile) {
 export function authRouter({ prisma, jwtSecret, appUrl }) {
   const router = express.Router();
   const limiter = rateLimit({ windowMs: MINUTE, limit: 12, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts. Try again in a minute.' } });
-  const mailLimiter = rateLimit({ windowMs: 60 * MINUTE, limit: 15, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many emails requested. Try again later.' } });
+  const mailLimiter = rateLimit({ windowMs: 60 * MINUTE, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many emails requested. Try again later.' } });
   const googleClient = new OAuth2Client();
 
   const session = user => ({ token: jwt.sign({ id: user.id, role: user.role, v: user.sessionVersion || 0 }, jwtSecret, { expiresIn: '7d' }), user: safeUser(user) });
   const hashCode = (ticket, code) => crypto.createHmac('sha256', jwtSecret).update(`${ticket}:${code}`).digest('hex');
 
-  async function sendSignupCode(ticket, address, data) {
+  // `purpose` is "signup" or "login"; the ticket ties the emailed code to the browser that asked for it.
+  async function sendCode(ticket, address, purpose, data) {
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-    const fields = { purpose: 'signup', email: address, hash: hashCode(ticket, code), data, attempts: 0, expiresAt: new Date(Date.now() + CODE_TTL) };
+    const fields = { purpose, email: address, hash: hashCode(ticket, code), data, attempts: 0, expiresAt: new Date(Date.now() + CODE_TTL) };
     await prisma.emailCode.upsert({ where: { id: sha256(ticket) }, update: fields, create: { id: sha256(ticket), ...fields } });
-    await sendMail({ to: address, subject: `${code} is your Krikbuzz code`, text: `Your Krikbuzz Live sign-up code is ${code}.\n\nIt expires in 10 minutes. If you did not ask for it, ignore this email.` });
+    const action = purpose === 'login' ? 'sign-in' : 'sign-up';
+    await sendMail({ to: address, subject: `${code} is your Krikbuzz ${action} code`, text: `Your Krikbuzz Live ${action} code is ${code}.\n\nIt expires in 10 minutes. If you did not ask for it, ignore this email${purpose === 'login' ? ' and change your password' : ''}.` });
+  }
+  async function startCode(res, address, purpose, data) {
+    // Separate limits, so signing up does not block the first sign-in.
+    if (!mayEmail(`${purpose}:${address}`)) return fail(res, 429, 'A code was sent recently. Wait a minute and try again.');
+    await prisma.emailCode.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+    const ticket = randomToken();
+    try { await sendCode(ticket, address, purpose, data); }
+    catch (error) { return mailFailed(res, error); }
+    return res.status(202).json({ verify: true, ticket, email: address });
   }
   const mailFailed = (res, error) => { console.error('mail:', error.message.slice(0, 120)); return fail(res, 503, 'We could not send the email. Please try again shortly.'); };
 
-  router.get('/config', (_req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null, emailCodes: mailConfigured() }));
+  router.get('/config', (_req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null, emailCodes: mailConfigured(), contactEmail: process.env.CONTACT_EMAIL || null }));
 
   router.post('/signup', limiter, mailLimiter, async (req, res) => {
     const parsed = z.object({ email, password, name: z.string().trim().min(1).max(60) }).safeParse(req.body);
@@ -75,37 +86,40 @@ export function authRouter({ prisma, jwtSecret, appUrl }) {
       try { return res.status(201).json(session(await prisma.user.create({ data: signupUserData(parsed.data, passwordHash) }))); }
       catch (error) { if (error.code === 'P2002') return fail(res, 409, 'Email already registered'); throw error; }
     }
-    if (!mayEmail(address)) return fail(res, 429, 'A code was sent recently. Wait a minute and try again.');
-    await prisma.emailCode.deleteMany({ where: { expiresAt: { lt: new Date() } } });
-    const ticket = randomToken();
-    try { await sendSignupCode(ticket, address, { name, passwordHash }); }
-    catch (error) { return mailFailed(res, error); }
-    res.status(202).json({ verify: true, ticket, email: address });
+    return startCode(res, address, 'signup', { name, passwordHash });
   });
 
-  router.post('/signup/resend', limiter, mailLimiter, async (req, res) => {
+  router.post('/resend', limiter, mailLimiter, async (req, res) => {
     const parsed = z.object({ ticket: z.string().length(64) }).safeParse(req.body);
     const row = parsed.success && await prisma.emailCode.findUnique({ where: { id: sha256(parsed.data.ticket) } });
-    if (!row || row.purpose !== 'signup') return fail(res, 410, 'This sign-up expired. Please start again.');
-    if (!mayEmail(row.email)) return fail(res, 429, 'Wait a minute before asking for another code.');
-    try { await sendSignupCode(parsed.data.ticket, row.email, row.data); }
+    if (!row || !['signup', 'login'].includes(row.purpose)) return fail(res, 410, 'This code expired. Please start again.');
+    if (!mayEmail(`${row.purpose}:${row.email}`)) return fail(res, 429, 'Wait a minute before asking for another code.');
+    try { await sendCode(parsed.data.ticket, row.email, row.purpose, row.data); }
     catch (error) { return mailFailed(res, error); }
     res.json({ message: 'A new code was sent.' });
   });
 
-  router.post('/signup/verify', limiter, async (req, res) => {
+  router.post('/verify', limiter, async (req, res) => {
     const parsed = z.object({ ticket: z.string().length(64), code: z.string().trim().regex(/^\d{6}$/) }).safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Enter the 6-digit code from the email.');
     const { ticket, code } = parsed.data;
     const id = sha256(ticket);
     // Counting the attempt first, in one statement, stops parallel guessing.
-    const { count } = await prisma.emailCode.updateMany({ where: { id, purpose: 'signup', attempts: { lt: MAX_ATTEMPTS }, expiresAt: { gt: new Date() } }, data: { attempts: { increment: 1 } } });
-    if (!count) return fail(res, 410, 'This code expired or had too many wrong tries. Request a new one.');
-    const row = await prisma.emailCode.findUnique({ where: { id } });
-    if (!row || !crypto.timingSafeEqual(Buffer.from(row.hash, 'hex'), Buffer.from(hashCode(ticket, code), 'hex'))) return fail(res, 400, 'That code is not correct.');
+    const { count } = await prisma.emailCode.updateMany({ where: { id, purpose: { in: ['signup', 'login'] }, attempts: { lt: MAX_ATTEMPTS }, expiresAt: { gt: new Date() } }, data: { attempts: { increment: 1 } } });
+    const row = count ? await prisma.emailCode.findUnique({ where: { id } }) : null;
+    if (!row) return fail(res, 410, 'This code expired or had too many wrong tries. Request a new one.');
+    if (!crypto.timingSafeEqual(Buffer.from(row.hash, 'hex'), Buffer.from(hashCode(ticket, code), 'hex'))) return fail(res, 400, 'That code is not correct.');
+    // Using up the code first means it cannot be accepted twice.
+    if (!(await prisma.emailCode.deleteMany({ where: { id } })).count) return fail(res, 410, 'This code was already used.');
+
+    if (row.purpose === 'login') {
+      const user = await prisma.user.findUnique({ where: { id: row.data.userId } });
+      if (!user || (user.sessionVersion || 0) !== row.data.version) return fail(res, 410, 'Please log in again.');
+      if (!user.emailVerified) await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+      return res.json(session(user));
+    }
     try {
       const user = await prisma.user.create({ data: { ...signupUserData({ email: row.email, name: row.data.name }, row.data.passwordHash), emailVerified: true } });
-      await prisma.emailCode.deleteMany({ where: { email: row.email, purpose: 'signup' } });
       res.status(201).json(session(user));
     } catch (error) {
       if (error.code === 'P2002') return fail(res, 409, 'Email already registered');
@@ -113,12 +127,14 @@ export function authRouter({ prisma, jwtSecret, appUrl }) {
     }
   });
 
-  router.post('/login', limiter, async (req, res) => {
+  router.post('/login', limiter, mailLimiter, async (req, res) => {
     const parsed = z.object({ email, password: z.string().min(1).max(128) }).safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid login details');
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
     if (!user || !await bcrypt.compare(parsed.data.password, user.passwordHash)) return fail(res, 401, 'Invalid email or password');
-    res.json(session(user));
+    // With mail set up, a correct password is followed by an emailed code.
+    if (!mailConfigured()) return res.json(session(user));
+    return startCode(res, user.email, 'login', { userId: user.id, version: user.sessionVersion || 0 });
   });
 
   router.post('/google', limiter, async (req, res) => {

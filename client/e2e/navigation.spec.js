@@ -7,3 +7,10 @@ test('dashboard renders and account navigation works', async ({ page }) => {
   await page.getByRole('link', { name: /join free/i }).click();
   await expect(page.getByRole('heading', { name: /join the stands/i })).toBeVisible();
 });
+test('privacy policy is linked from the home page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Privacy Policy' }).click();
+  await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

@@ -95,6 +95,11 @@ export const Page = ({ children, className = 'match-page' }) => (
   <>
     <Header />
     <main className={className}>{children}</main>
+    <footer className="site-footer">
+      <span className="brand">KRIKBUZZ <b>LIVE</b></span>
+      <nav aria-label="Footer"><Link to="/">Live scores</Link><Link to="/match/demo">Match centre</Link><Link to="/match/demo?tab=leaderboard">Leaderboard</Link><Link to="/privacy">Privacy Policy</Link></nav>
+      <small>Real scores are provider snapshots. The match centre game is simulated.</small>
+    </footer>
     <BottomNav />
   </>
 );
