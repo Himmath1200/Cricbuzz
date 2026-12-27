@@ -24,6 +24,8 @@ model User {
   name         String
   passwordHash String
   role         Role          @default(fan)
+  emailVerified Boolean      @default(false)
+  sessionVersion Int         @default(0)
   predictions  Prediction[]
   chatMessages ChatMessage[]
   createdAt    DateTime      @default(now())
@@ -155,4 +157,17 @@ model ProviderCache {
   key       String   @id
   data      Json
   fetchedAt DateTime
+}
+
+// Pending sign-up codes and password reset links. Only hashes of the secrets are stored.
+model EmailCode {
+  id        String   @id
+  purpose   String
+  email     String
+  hash      String
+  data      Json
+  attempts  Int      @default(0)
+  expiresAt DateTime
+
+  @@index([email, purpose])
 }

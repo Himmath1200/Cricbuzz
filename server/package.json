@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/index.js",
-    "start": "npm run db:generate && (npm run db:migrate || echo Migration skipped) && node src/index.js",
+    "start": "npm run db:generate && npm run db:migrate && node src/index.js",
     "db:generate": "prisma generate --schema prisma/schema.prisma",
     "db:migrate": "node scripts/db-migrate.js",
     "db:migrate:deploy": "prisma migrate deploy",
@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "load": "node tests/ws-load.js"
   },
-  "engines": { "node": ">=22.12.0 <23" },
+  "engines": {
+    "node": ">=22.12.0 <23"
+  },
   "dependencies": {
     "@google/genai": "^1.11.0",
     "@neondatabase/serverless": "^1.2.2",
@@ -25,6 +27,7 @@
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.1",
+    "google-auth-library": "^10.9.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "ws": "^8.18.3",

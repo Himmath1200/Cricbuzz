@@ -235,3 +235,11 @@ a.match-card:hover { border-color: var(--brand); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+.google-button { display: flex; justify-content: center; min-height: 44px; }
+.divider { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.forgot-link { align-self: flex-end; margin-top: -6px; font-size: 14px; font-weight: 700; color: var(--brand); }
+.auth-form .code-input { text-align: center; font-size: 24px; letter-spacing: .4em; }
+.link-button { background: none; border: 0; padding: 0; color: var(--brand); font-weight: 700; }
+.form-success { color: var(--brand); font-weight: 600; }

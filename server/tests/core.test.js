@@ -81,3 +81,26 @@ describe('provider quota saver', () => {
     expect((await currentMatches()).matches).toHaveLength(1);
   });
 });
+
+import { googleSignIn, mayEmail } from '../src/routes/auth.js';
+describe('account safety', () => {
+  const fakePrisma = existing => ({ user: { findUnique: async () => existing, create: async ({ data }) => ({ id: 'new', ...data }), update: async ({ data }) => ({ ...existing, ...data }) } });
+  it('creates a verified account on first Google sign-in', async () => {
+    expect(await googleSignIn(fakePrisma(null), { email: 'A@x.com', name: 'A' })).toMatchObject({ email: 'a@x.com', emailVerified: true, role: 'fan' });
+  });
+  it('discards the password of an unverified account when Google proves the owner', async () => {
+    const user = await googleSignIn(fakePrisma({ id: 'u', passwordHash: 'attacker', emailVerified: false }), { email: 'a@x.com' });
+    expect(user.passwordHash).not.toBe('attacker');
+    expect(user.sessionVersion).toEqual({ increment: 1 });
+  });
+  it('leaves a verified account unchanged', async () => {
+    const existing = { id: 'u', passwordHash: 'mine', emailVerified: true };
+    expect(await googleSignIn(fakePrisma(existing), { email: 'a@x.com' })).toBe(existing);
+  });
+  it('limits mail to one a minute and five an hour per address', () => {
+    expect(mayEmail('z@x.com', 0)).toBe(true);
+    expect(mayEmail('z@x.com', 30_000)).toBe(false);
+    for (let minute = 2; minute <= 8; minute += 2) expect(mayEmail('z@x.com', minute * 60_000)).toBe(true);
+    expect(mayEmail('z@x.com', 10 * 60_000)).toBe(false);
+  });
+});

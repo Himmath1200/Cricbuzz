@@ -76,6 +76,13 @@ Passwords use bcrypt cost 12; signup fixes role to fan; tokens are JWT; admin au
 - Non-Neon Postgres (for example `docker compose up -d`) works: set both `DATABASE_URL` and `DIRECT_URL` to it.
 - Run one simulator per database. Set `SIMULATOR_ENABLED=false` locally if a deployed server already uses the same database.
 
+## Accounts
+
+- **Sign-up codes and password reset** need the mail relay in `docs/mail-relay.gs` plus `MAIL_WEBHOOK_URL`, `MAIL_WEBHOOK_SECRET` and `PUBLIC_URL`. Without it, sign-up works without a code and password reset is unavailable.
+- **Google sign-in** needs `GOOGLE_CLIENT_ID` (Google Cloud Console > Credentials > OAuth client ID > Web application), with the site URL under Authorised JavaScript origins. The button is hidden without it.
+- Codes last 10 minutes (5 tries); reset links last 30 minutes, work once and sign out older sessions.
+- After pulling schema changes, run `npm run db:migrate` before `npm run dev`.
+
 ## Test and build commands
 
 ```powershell

@@ -33,3 +33,9 @@ services:
         sync: false
       - key: CHAT_ALLOW_LOCAL_MODERATION
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: MAIL_WEBHOOK_URL
+        sync: false
+      - key: MAIL_WEBHOOK_SECRET
+        sync: false

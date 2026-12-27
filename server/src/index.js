@@ -18,6 +18,7 @@ import { aiConfigured, commentary as generateCommentary, factualFallback, modera
 import { currentMatches, matchDetails, useStore } from './services/cricket-provider.js';
 import { answerQuestion, INSUFFICIENT } from './services/ask.js';
 import { buildInnings } from './services/scorecard.js';
+import { authRouter, signupUserData } from './routes/auth.js';
 
 // The Neon serverless driver only talks to Neon hosts; any other Postgres uses Prisma's own driver.
 const isNeon = /\.neon\.tech[:/?]/.test(process.env.DATABASE_URL || '');
@@ -46,22 +47,34 @@ const allowedOrigins = new Set([process.env.CLIENT_URL, process.env.PUBLIC_URL, 
 const app = express();
 app.set('trust proxy', 1);
 // Team badges come from the cricket provider's image hosts.
-app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:', 'https://*.cricapi.com'] } } }));
+// The accounts.google.com entries and the two relaxed headers are what the Google sign-in button needs.
+app.use(helmet({
+  contentSecurityPolicy: { directives: {
+    'img-src': ["'self'", 'data:', 'https://*.cricapi.com'],
+    'script-src': ["'self'", 'https://accounts.google.com/gsi/client'],
+    'frame-src': ["'self'", 'https://accounts.google.com/gsi/'],
+    'connect-src': ["'self'", 'https://accounts.google.com/gsi/'],
+  } },
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+}));
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }));
 app.use(express.json({ limit: '32kb' }));
 
-const authLimiter = rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts. Try again in a minute.' } });
 const askLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many questions. Try again in a minute.' } });
 // Each new match opened costs provider requests, so one visitor cannot drain the quota.
 const detailLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many matches opened. Try again in a minute.' } });
 const fail = (res, status, error) => res.status(status).json({ error });
-function auth(req, res, next) {
-  try {
-    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-    if (!token) return fail(res, 401, 'Authentication required');
-    req.user = jwt.verify(token, jwtSecret);
-    next();
-  } catch { return fail(res, 401, 'Invalid or expired token'); }
+// The session version is bumped by a password reset, which signs out every older token.
+async function auth(req, res, next) {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  if (!token) return fail(res, 401, 'Authentication required');
+  let claims;
+  try { claims = jwt.verify(token, jwtSecret); } catch { return fail(res, 401, 'Invalid or expired token'); }
+  const user = await prisma.user.findUnique({ where: { id: claims.id }, select: { id: true, role: true, sessionVersion: true } });
+  if (!user || user.sessionVersion !== (claims.v || 0)) return fail(res, 401, 'Invalid or expired token');
+  req.user = user;
+  next();
 }
 const admin = (req, res, next) => (req.user.role === 'admin' ? next() : fail(res, 403, 'Administrator access required'));
 
@@ -79,10 +92,6 @@ function publish(matchId, event) {
   }
 }
 
-const safeUser = ({ id, email, name, role }) => ({ id, email, name, role });
-export const signupUserData = ({ email, name }, passwordHash) => ({ email: email.toLowerCase(), name, passwordHash, role: 'fan' });
-const signToken = user => jwt.sign({ id: user.id, role: user.role }, jwtSecret, { expiresIn: '7d' });
-
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/health/ready', async (_req, res) => {
   try {
@@ -95,25 +104,7 @@ app.get('/api/health/ready', async (_req, res) => {
   }
 });
 
-app.post('/api/auth/signup', authLimiter, async (req, res) => {
-  const parsed = z.object({ email: z.string().trim().email().max(254), password: z.string().min(8).max(128), name: z.string().trim().min(1).max(60) }).safeParse(req.body);
-  if (!parsed.success) return fail(res, 400, 'Enter a valid email, a name, and a password of at least 8 characters.');
-  try {
-    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-    const user = await prisma.user.create({ data: signupUserData(parsed.data, passwordHash) });
-    res.status(201).json({ token: signToken(user), user: safeUser(user) });
-  } catch (error) {
-    if (error.code === 'P2002') return fail(res, 409, 'Email already registered');
-    throw error;
-  }
-});
-app.post('/api/auth/login', authLimiter, async (req, res) => {
-  const parsed = z.object({ email: z.string().trim().email(), password: z.string().min(1) }).safeParse(req.body);
-  if (!parsed.success) return fail(res, 400, 'Invalid login details');
-  const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
-  if (!user || !await bcrypt.compare(parsed.data.password, user.passwordHash)) return fail(res, 401, 'Invalid email or password');
-  res.json({ token: signToken(user), user: safeUser(user) });
-});
+app.use('/api/auth', authRouter({ prisma, jwtSecret, appUrl: toOrigin(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || process.env.CLIENT_URL) }));
 
 app.get('/api/matches', async (_req, res) => res.json(await prisma.match.findMany({ orderBy: { createdAt: 'desc' } })));
 app.get('/api/provider/matches', async (_req, res) => {
@@ -361,7 +352,8 @@ function startSimulator() {
 async function ensureAdmin() {
   const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password } = process.env;
   if (!email || !password) return;
-  await prisma.user.upsert({ where: { email: email.toLowerCase() }, update: {}, create: { email: email.toLowerCase(), name: 'Match Admin', passwordHash: await bcrypt.hash(password, 12), role: 'admin' } });
+  await prisma.user.upsert({ where: { email: email.toLowerCase() }, update: {}, create: { email: email.toLowerCase(), name: 'Match Admin', passwordHash: await bcrypt.hash(password, 12), role: 'admin', emailVerified: true } });
+  await prisma.user.updateMany({ where: { email: email.toLowerCase(), role: 'admin' }, data: { emailVerified: true } });
 }
 async function start() {
   server.listen(Number(process.env.PORT) || 5000, () => console.log(`Krikbuzz API listening on ${process.env.PORT || 5000}`));
@@ -369,4 +361,4 @@ async function start() {
   startSimulator(); // keeps retrying, so a sleeping database recovers without a restart
 }
 if (process.env.NODE_ENV !== 'test') start().catch(error => console.error('API startup failed:', error.code || error.name));
-export { app, server, prisma, deliver };
+export { app, server, prisma, deliver, signupUserData };
