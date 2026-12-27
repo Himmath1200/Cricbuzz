@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, errorText } from '../api';
-import { Page, SourceBadge } from '../components';
+import { Page } from '../components';
+import { MatchCard } from './Home';
 
 export default function RealMatch() {
   const { id } = useParams();
@@ -21,20 +22,11 @@ export default function RealMatch() {
   return (
     <Page>
       <Link to="/" className="back">← ALL MATCHES</Link>
-      {error && <div className="provider-note" role="alert">{error}</div>}
+      {error && <div className="notice" role="alert">{error}</div>}
       {!data && !error && <div className="empty" aria-busy="true">Loading provider data…</div>}
       {data && (
         <>
-          <section className="provider-detail-head">
-            <SourceBadge real /> <span className="eyebrow">{match?.matchType?.toUpperCase() || 'CRICKET'}</span>
-            <h1>{match?.name || 'Match details'}</h1>
-            <p>{[match?.venue, match?.status].filter(Boolean).join(' · ') || 'Provider score snapshot'}</p>
-            <div className="provider-scores">
-              {match?.score?.length ? match.score.map((score, index) => (
-                <div key={index}><span>{score.inning}</span><b>{score.runs}/{score.wickets}</b><small>{score.overs} ov</small></div>
-              )) : <span>No innings score returned</span>}
-            </div>
-          </section>
+          {match ? <div className="detail-head"><MatchCard match={match} />{match.venue && <p className="footnote">{match.venue}</p>}</div> : <h1>Match details</h1>}
           <div className="provider-detail-grid">
             <section className="provider-detail-card">
               <h2>Scorecard</h2>
@@ -62,7 +54,7 @@ export default function RealMatch() {
               )) : <div className="empty">Squads are not available for this match.</div>}
             </section>
           </div>
-          <p className="provider-footnote">Provider-backed snapshot, cached to respect the API quota.</p>
+          <p className="footnote">Provider-backed snapshot, cached to respect the API quota.</p>
         </>
       )}
     </Page>

@@ -1,16 +1,63 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ArrowRight, ChevronRight, Radio, Shield, Wifi, WifiOff } from 'lucide-react';
 import { api } from '../api';
-import { Page, Score, SourceBadge } from '../components';
-import { ballClass, ballLabel } from '../format';
+import { Balls, Connection, Page, Score, SourceBadge } from '../components';
 import { useMatch } from '../useMatch';
 
-function ProviderBoard() {
+const FILTERS = [['all', 'All'], ['live', 'Live'], ['result', 'Results'], ['upcoming', 'Upcoming']];
+const PAGE_SIZE = 10;
+const initials = name => name.split(/\s+/).map(word => word[0]).join('').slice(0, 3).toUpperCase();
+
+// Snapshots from an older server have no `state`, so fall back to the status text.
+const stateOf = match => match.state || (/\b(won|draw|drawn|tied|abandoned|no result)\b/i.test(match.status) ? 'result' : match.score.length ? 'live' : 'upcoming');
+
+// Provider innings labels look like "Mumbai Inning 1" but can name both teams ("A,B Inning 1"),
+// so unambiguous labels are assigned first and the rest go to whichever team still has none.
+function assignInnings(score, teams) {
+  const byTeam = new Map(teams.map(team => [team.name, []]));
+  const loose = [];
+  const labelled = score.map(innings => {
+    const names = innings.inning.toLowerCase().replace(/\s*inning.*$/, '').split(',').map(name => name.trim());
+    return { innings, candidates: teams.filter(team => names.includes(team.name.toLowerCase())) };
+  });
+  for (const { innings, candidates } of [...labelled].sort((a, b) => a.candidates.length - b.candidates.length)) {
+    const team = candidates.find(item => !byTeam.get(item.name).length) || candidates[0];
+    if (team) byTeam.get(team.name).push(innings); else loose.push(innings);
+  }
+  return { byTeam, loose };
+}
+
+export function MatchCard({ match }) {
+  const state = stateOf(match);
+  const teams = match.teamInfo?.length ? match.teamInfo : (match.teams || []).map(name => ({ name }));
+  const { byTeam, loose } = assignInnings(match.score, teams);
+  return (
+    <Link className="match-card" to={`/real-match/${encodeURIComponent(match.id)}`}>
+      <div className="card-top">
+        <span>{match.matchType.toUpperCase()}{match.date ? ` · ${new Date(match.date).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : ''}</span>
+        <span className={`state-pill ${state}`}>{state === 'live' ? 'LIVE' : state === 'result' ? 'RESULT' : 'UPCOMING'}</span>
+      </div>
+      <p className="card-title">{match.name}</p>
+      {teams.map(team => (
+        <div className="team-row" key={team.name}>
+          {team.logo ? <img className="team-logo" src={team.logo} alt="" loading="lazy" /> : <span className="team-logo">{initials(team.name)}</span>}
+          <strong>{team.name}</strong>
+          <span className="card-score">{byTeam.get(team.name).map((innings, i) => <b key={i}>{innings.runs}/{innings.wickets} <small>({innings.overs})</small></b>)}</span>
+        </div>
+      ))}
+      {/* Unrecognised labels are still shown rather than dropped. */}
+      {loose.map((innings, i) => <p className="loose-score" key={i}>{innings.inning}: <b>{innings.runs}/{innings.wickets}</b> ({innings.overs})</p>)}
+      <p className={`card-status ${state}`}>{match.status}</p>
+    </Link>
+  );
+}
+
+function RealScores() {
   const [matches, setMatches] = useState([]);
   const [status, setStatus] = useState('loading');
   const [checkedAt, setCheckedAt] = useState(null);
-  const [showAll, setShowAll] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [shown, setShown] = useState(PAGE_SIZE);
   useEffect(() => {
     let active = true;
     const load = async () => {
@@ -20,97 +67,62 @@ function ProviderBoard() {
         setMatches(data.matches || []);
         setCheckedAt(data.checkedAt);
         setStatus(data.configured ? 'ready' : 'unconfigured');
-      } catch { if (active) setStatus('error'); }
+      } catch { if (active) setStatus(current => (current === 'ready' ? current : 'error')); }
     };
     load();
     const timer = setInterval(load, 5 * 60_000);
     return () => { active = false; clearInterval(timer); };
   }, []);
 
-  const label = { ready: 'CRICKETDATA · REAL SCORES', loading: 'CONNECTING', unconfigured: 'NOT CONFIGURED', error: 'FEED UNAVAILABLE' }[status];
+  const count = key => (key === 'all' ? matches.length : matches.filter(match => stateOf(match) === key).length);
+  const visible = matches.filter(match => filter === 'all' || stateOf(match) === filter);
+
   return (
-    <section className="provider-board" id="real-matches">
-      <div className="provider-board-head">
-        <div><span className="eyebrow">THE WORLD GAME · PROVIDER FEED</span><h2>Real cricket scores</h2></div>
-        <span className={`provider-live ${status}`}><i />{label}</span>
+    <section className="real-scores">
+      <div className="section-head">
+        <h1>Real cricket scores</h1>
+        {checkedAt && <small>Updated {new Date(checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>}
       </div>
-      {status === 'loading' && <div className="empty" aria-busy="true">Loading fixtures…</div>}
-      {status === 'unconfigured' && <div className="provider-note">No provider key loaded. Add <code>CRICKET_DATA_API_KEY</code> to the backend environment.</div>}
-      {status === 'error' && <div className="provider-note">Provider request failed. Check subscription, quota and connectivity.</div>}
-      {status === 'ready' && !matches.length && <div className="provider-note">Provider connected; no fixtures currently returned.</div>}
-      <div className="provider-grid">
-        {matches.slice(0, showAll ? matches.length : 4).map(match => (
-          <Link className="provider-card" key={match.id} to={`/real-match/${encodeURIComponent(match.id)}`}>
-            <div className="provider-card-top"><span>{match.matchType.toUpperCase()}</span><SourceBadge real /></div>
-            <h3>{match.teams?.join('  v  ') || match.name}</h3>
-            <p>{match.name}</p>
-            <div className="provider-scores">
-              {match.score.length ? match.score.map((innings, index) => (
-                <div key={index}><span>{innings.inning}</span><b>{innings.runs}/{innings.wickets}</b><small>{innings.overs} ov</small></div>
-              )) : <span>No score yet</span>}
-            </div>
-            <div className="provider-card-foot"><span>{match.venue || 'Venue unavailable'}</span><b>{match.status}</b></div>
-            <span className="provider-open">SCORECARD <ArrowRight size={13} /></span>
-          </Link>
+      <div className="chips" role="group" aria-label="Filter matches">
+        {FILTERS.map(([key, label]) => (
+          <button type="button" key={key} className={filter === key ? 'selected' : ''} aria-pressed={filter === key} onClick={() => { setFilter(key); setShown(PAGE_SIZE); }}>
+            {label} <span>{count(key)}</span>
+          </button>
         ))}
       </div>
-      {matches.length > 4 && <button type="button" className="show-more" onClick={() => setShowAll(value => !value)}>{showAll ? 'Show fewer' : `Show all ${matches.length} matches`}</button>}
-      <p className="provider-footnote">{checkedAt ? `Provider snapshot from ${new Date(checkedAt).toLocaleTimeString()}` : 'Provider scores are cached'}. The free plan may lag live action.</p>
+      {status === 'loading' && <div className="empty" aria-busy="true">Loading matches…</div>}
+      {status === 'unconfigured' && <div className="notice">Real scores are off: add <code>CRICKET_DATA_API_KEY</code> to the server environment.</div>}
+      {status === 'error' && <div className="notice">Real scores are unavailable right now. The provider may have reached its daily request limit.</div>}
+      {status === 'ready' && !visible.length && <div className="empty">No matches in this list right now.</div>}
+      <div className="card-grid">{visible.slice(0, shown).map(match => <MatchCard key={match.id} match={match} />)}</div>
+      {visible.length > shown && <button type="button" className="show-more" onClick={() => setShown(value => value + PAGE_SIZE)}>Show more matches</button>}
+      <p className="footnote">Scores from CricketData. They are periodic snapshots and can lag live play.</p>
     </section>
   );
 }
 
 export default function Home() {
   const { match, connected, balls, error } = useMatch();
-  const state = match?.state;
   return (
-    <>
-      <Page className="shell">
-        {error && <div className="site-alert" role="status">{error}</div>}
-        <section className="hero">
-          <div className="hero-copy">
-            <div className="eyebrow"><span className="pulse" /> THE SIMULATOR</div>
-            <h1>Practice the<br /><span>match rhythm.</span></h1>
-            <p>A simulated T20 match with ball-by-ball updates, predictions and fan chat.</p>
-            <Link to="/match/demo" className="hero-link">Open match centre <ArrowRight size={16} /></Link>
+    <Page className="home">
+      {error && <div className="notice" role="status">{error}</div>}
+      <aside className="demo-panel">
+        <div className="scoreboard">
+          <div className="scoreboard-head">
+            <div><span className="kicker">THE SIMULATOR</span><SourceBadge /></div>
+            <Connection connected={connected} />
           </div>
-          <div className="feature-score" id="demo">
-            <div className="feature-head">
-              <small>DEMO MATCH · CYCLE {state?.cycle || 1}</small>
-              <div className={`connection ${connected ? '' : 'off'}`}>{connected ? <Wifi size={16} /> : <WifiOff size={16} />}<span>{connected ? 'SIMULATOR LIVE' : 'RECONNECTING'}</span></div>
-            </div>
-            <div className="teams">
-              <div><div className="team-crest">M</div><strong>Metro<br />Strikers</strong></div>
-              <div className="vs">VS</div>
-              <div><div className="team-crest hawks">H</div><strong>Harbour<br />Hawks</strong></div>
-            </div>
-            <Score state={state} />
-            <div className="latest">
-              <div className="latest-label"><span>RECENT</span><b>DELIVERIES</b></div>
-              <div className="deliveries">
-                {balls.length ? balls.slice(0, 6).reverse().map(ball => <span key={ball.seq} className={ballClass(ball)}>{ballLabel(ball)}</span>) : <span className="wait">Waiting for first ball</span>}
-              </div>
-            </div>
-            <Link className="match-open" to="/match/demo">SCORECARD, PREDICT &amp; CHAT <ChevronRight size={15} /></Link>
-          </div>
-          <div className="hero-side">
-            <div className="side-index">PRACTICE</div>
-            <div className="side-note">
-              <div className="orbit"><Activity size={25} /></div>
-              <p>Prediction play,<br />without false data.</p>
-              <span className="side-foot">SIMULATED · NOT REAL SCORES</span>
-            </div>
-            <div className="ticker"><span>DEMO ONLY</span><b>ALWAYS IN PLAY</b></div>
-          </div>
-        </section>
-        <ProviderBoard />
-        <section className="value-row" id="features">
-          <div><Radio /><b>Real provider feed</b><span>Fixtures and scorecards, only when supplied.</span></div>
-          <div><Shield /><b>Source clarity</b><span>Real and simulated figures are labelled separately.</span></div>
-          <div><Activity /><b>Live demo stream</b><span>Ball-by-ball updates for predictions and chat.</span></div>
-        </section>
-      </Page>
-      <footer><span>KRIKBUZZ LIVE</span><span>CRICKET, IN THE MOMENT.</span><span>REAL FEED + SEPARATE DEMO</span></footer>
-    </>
+          <Score state={match?.state} />
+          <Balls balls={balls} />
+          <Link className="cta" to="/match/demo">Open match centre</Link>
+        </div>
+        <ul className="perks">
+          <li><Link to="/match/demo?tab=predict">Predict the next over</Link></li>
+          <li><Link to="/match/demo?tab=leaderboard">Fan leaderboard</Link></li>
+          <li><Link to="/match/demo?tab=fan-chat">Join the fan chat</Link></li>
+        </ul>
+      </aside>
+      <RealScores />
+    </Page>
   );
 }

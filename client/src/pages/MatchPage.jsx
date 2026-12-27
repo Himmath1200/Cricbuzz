@@ -1,6 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Connection, Page, Score } from '../components';
-import { ballClass, ballLabel } from '../format';
+import { Balls, Connection, Page, Score, SourceBadge } from '../components';
 import { AskTab, ChatTab, LeaderboardTab, LiveTab, PredictTab, ScorecardTab, StatsTab } from '../match/tabs';
 import { useMatch } from '../useMatch';
 
@@ -20,14 +19,13 @@ export default function MatchPage() {
     <Page>
       <Link className="back" to="/">← ALL MATCHES</Link>
       {error && <div className="site-alert" role="status">{error}</div>}
-      <section className="match-score">
-        <div className="teams compact">
-          <div><div className="team-crest">M</div><strong>METRO<br />STRIKERS</strong></div>
-          <div className="vs">VS</div>
-          <div><div className="team-crest hawks">H</div><strong>HARBOUR<br />HAWKS</strong></div>
+      <section className="scoreboard">
+        <div className="scoreboard-head">
+          <div><span className="kicker">T20 · CYCLE {state?.cycle || 1}</span><SourceBadge /></div>
+          <Connection connected={connected} />
         </div>
-        <div className="match-main-score"><Score state={state} /></div>
-        <div className="match-meta"><span>CYCLE {state?.cycle || 1}</span><Connection connected={connected} /></div>
+        <Score state={state} />
+        <Balls balls={balls} />
       </section>
 
       <div className="tabs" role="tablist" aria-label="Match sections">
@@ -48,12 +46,12 @@ export default function MatchPage() {
           {tab === 'Ask' && <AskTab matchId={id} />}
         </section>
         <aside className="match-aside">
-          <div className="aside-card">
-            <span className="eyebrow">LAST SIX BALLS</span>
-            <div className="deliveries">{balls.slice(0, 6).reverse().map(ball => <span key={ball.seq} className={ballClass(ball)}>{ballLabel(ball)}</span>)}</div>
-            {state?.lastWicket && <><h3>Last wicket</h3><p>{state.lastWicket.batter} · {state.lastWicket.score} in {state.lastWicket.over} ov</p></>}
-            {state?.innings === 2 && <><h3>Target</h3><p>{state.target}</p></>}
-          </div>
+          <h3>Match info</h3>
+          <dl>
+            <dt>Format</dt><dd>20 overs a side</dd>
+            {state?.lastWicket && <><dt>Last wicket</dt><dd>{state.lastWicket.batter}, {state.lastWicket.score} in {state.lastWicket.over} ov</dd></>}
+            {state?.innings === 2 && <><dt>Target</dt><dd>{state.target}</dd></>}
+          </dl>
         </aside>
       </div>
     </Page>

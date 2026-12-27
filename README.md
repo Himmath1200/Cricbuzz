@@ -72,7 +72,7 @@ Passwords use bcrypt cost 12; signup fixes role to fan; tokens are JWT; admin au
 
 - Fan chat needs Gemini for moderation and rejects messages when it is unavailable or over quota. `CHAT_ALLOW_LOCAL_MODERATION=true` falls back to a basic word filter (much weaker).
 - AI commentary covers only wickets and sixes, at most once a minute, while someone is watching.
-- CricketData responses are cached for 15 minutes (`CRICKET_DATA_CACHE_MS`).
+- CricketData responses are cached for 20 minutes (`CRICKET_DATA_CACHE_MS`); pages after the first 25 matches are cached for 4 hours, up to 100 matches.
 - Non-Neon Postgres (for example `docker compose up -d`) works: set both `DATABASE_URL` and `DIRECT_URL` to it.
 - Run one simulator per database. Set `SIMULATOR_ENABLED=false` locally if a deployed server already uses the same database.
 

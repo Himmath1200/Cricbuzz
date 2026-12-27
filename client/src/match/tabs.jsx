@@ -15,7 +15,7 @@ function useResource(url, version) {
 }
 
 const Status = ({ error, data }) => (error
-  ? <div className="provider-note" role="alert">{error}</div>
+  ? <div className="notice" role="alert">{error}</div>
   : !data && <div className="empty" aria-busy="true">Loading…</div>);
 
 const SignInPrompt = ({ action }) => (

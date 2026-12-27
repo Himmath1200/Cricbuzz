@@ -8,7 +8,18 @@ async function generate(prompt, timeoutMs = 7000) {
   const result = await Promise.race([ai.models.generateContent({ model, contents: prompt }), new Promise((_, reject) => setTimeout(() => reject(new Error('Gemini timeout')), timeoutMs))]);
   return String(result.text || '').trim();
 }
-export function factualFallback(ball) { return ball.wicket ? `Wicket: ${ball.dismissedPlayerId || ball.batterId} dismissed (${ball.wicketType || 'wicket'}).` : `${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'} recorded${ball.extraType ? `, ${ball.extraType}` : ''}.`; }
+export function factualFallback(ball) {
+  const matchup = `${ball.bowlerId} to ${ball.batterId}`;
+  if (ball.wicket) {
+    const how = ball.wicketType === 'bowled' ? `bowled by ${ball.bowlerId}` : `${ball.wicketType || 'dismissed'} (bowler: ${ball.bowlerId})`;
+    return `OUT! ${ball.dismissedPlayerId || ball.batterId}, ${how}.`;
+  }
+  if (ball.extraType) return `${matchup}, ${ball.extraType}. ${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'} added.`;
+  if (ball.batRuns === 6) return `${matchup}, SIX!`;
+  if (ball.batRuns === 4) return `${matchup}, FOUR!`;
+  if (ball.batRuns === 0) return `${matchup}, no run.`;
+  return `${matchup}, ${ball.batRuns} run${ball.batRuns === 1 ? '' : 's'}.`;
+}
 export async function commentary(ball) {
   const facts = { batter: ball.batterId, bowler: ball.bowlerId, batRuns: ball.batRuns, extras: ball.extras, extraType: ball.extraType, totalRuns: ball.totalRuns, wicket: ball.wicket, wicketType: ball.wicketType, dismissed: ball.dismissedPlayerId, legal: ball.legal };
   const text = await generate(`Write one concise cricket commentary sentence, using only this JSON facts object. Do not add events, statistics, shot direction or reactions. Preserve the exact facts. JSON: ${JSON.stringify(facts)}`);

@@ -39,7 +39,8 @@ const allowedOrigins = new Set([process.env.CLIENT_URL, process.env.PUBLIC_URL, 
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(helmet());
+// Team badges come from the cricket provider's image hosts.
+app.use(helmet({ contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:', 'https://*.cricapi.com'] } } }));
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)) }));
 app.use(express.json({ limit: '32kb' }));
 

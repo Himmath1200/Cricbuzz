@@ -50,7 +50,7 @@ export function AdminPage() {
   return (
     <Page>
       <h1>Operations</h1>
-      {error && <div role="alert" className="provider-note">{error}</div>}
+      {error && <div role="alert" className="notice">{error}</div>}
       {data && (
         <>
           <div className="stat-grid">{Object.entries(data).map(([key, value]) => <div key={key}><span>{key}</span><b>{String(value)}</b></div>)}</div>

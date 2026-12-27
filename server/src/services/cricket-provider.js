@@ -1,41 +1,76 @@
 const endpoint = 'https://api.cricapi.com/v1/currentMatches';
 const cache = { at: 0, matches: [] };
-// The free plan allows 100 requests a day, so cache for 15 minutes unless configured otherwise.
-const ttl = () => Math.max(60_000, Number(process.env.CRICKET_DATA_CACHE_MS) || 15 * 60_000);
+// The free plan allows 100 requests a day, so cache for 20 minutes unless configured otherwise.
+const ttl = () => Math.max(60_000, Number(process.env.CRICKET_DATA_CACHE_MS) || 20 * 60_000);
 const detailCache = new Map();
+
+// The provider returns 25 matches per page. The first page (newest fixtures) refreshes often and
+// later pages rarely, which keeps a full list inside the free plan's 100 requests a day.
+const PAGE = 25;
+const MAX_PAGES = 4;
+const olderTtl = 4 * 60 * 60_000;
+const older = { at: 0, matches: [] };
+const ORDER = { live: 0, result: 1, upcoming: 2 };
+
+async function fetchPage(key, offset) {
+  const url = new URL(endpoint);
+  url.searchParams.set('apikey', key);
+  url.searchParams.set('offset', String(offset));
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json' } });
+  if (!response.ok) throw new Error(`Cricket provider returned HTTP ${response.status}`);
+  const body = await response.json();
+  if (body.status !== 'success' || !Array.isArray(body.data)) throw new Error('Cricket provider response was not successful');
+  return body;
+}
+
+export const sortMatches = matches => [...new Map(matches.map(match => [match.id, match])).values()]
+  .sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+
+const snapshot = () => ({ configured: true, matches: sortMatches([...cache.matches, ...older.matches]), checkedAt: new Date(cache.at).toISOString() });
 
 export async function currentMatches() {
   const key = process.env.CRICKET_DATA_API_KEY;
   if (!key) return { configured: false, matches: [], checkedAt: null };
-  if (Date.now() - cache.at < ttl()) return { configured: true, matches: cache.matches, checkedAt: new Date(cache.at).toISOString() };
-  const url = new URL(endpoint);
-  url.searchParams.set('apikey', key);
-  url.searchParams.set('offset', '0');
-  let body;
+  if (Date.now() - cache.at < ttl()) return snapshot();
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json' } });
-    if (!response.ok) throw new Error(`Cricket provider returned HTTP ${response.status}`);
-    body = await response.json();
-    if (body.status !== 'success' || !Array.isArray(body.data)) throw new Error('Cricket provider response was not successful');
+    const first = await fetchPage(key, 0);
+    cache.at = Date.now();
+    cache.matches = first.data.map(toMatch);
+    const total = Math.min(Number(first.info?.totalRows) || 0, PAGE * MAX_PAGES);
+    if (total > PAGE && Date.now() - older.at >= olderTtl) {
+      const offsets = Array.from({ length: Math.ceil(total / PAGE) - 1 }, (_, i) => (i + 1) * PAGE);
+      const pages = await Promise.allSettled(offsets.map(offset => fetchPage(key, offset)));
+      const rows = pages.flatMap(page => (page.status === 'fulfilled' ? page.value.data.map(toMatch) : []));
+      if (rows.length) { older.at = Date.now(); older.matches = rows; }
+    }
   } catch (error) {
     // Serve the last good snapshot (its timestamp stays honest) rather than an empty board.
-    if (cache.matches.length) return { configured: true, matches: cache.matches, checkedAt: new Date(cache.at).toISOString() };
-    throw error;
+    if (!cache.matches.length) throw error;
   }
-  cache.at = Date.now();
-  cache.matches = body.data.map(toMatch);
-  return { configured: true, matches: cache.matches, checkedAt: new Date(cache.at).toISOString() };
+  return snapshot();
 }
 
-function toMatch(match) {
+export function matchState(match) {
+  if (match.matchEnded || /\b(won|draw|drawn|tied|abandoned|no result)\b/i.test(match.status || '')) return 'result';
+  return match.matchStarted || match.score?.length ? 'live' : 'upcoming';
+}
+
+export function toMatch(match) {
+  const teams = Array.isArray(match.teams) ? match.teams.map(String) : [];
   return {
     id: String(match.id),
-    name: String(match.name || `${(match.teams || []).join(' vs ')}`),
+    name: String(match.name || teams.join(' vs ')),
     matchType: String(match.matchType || ''),
     status: String(match.status || ''),
+    state: matchState(match),
     venue: String(match.venue || ''),
     date: match.date || null,
-    teams: Array.isArray(match.teams) ? match.teams.map(String) : [],
+    startsAt: match.dateTimeGMT ? `${match.dateTimeGMT}Z` : null,
+    teams,
+    teamInfo: teams.map(team => {
+      const info = match.teamInfo?.find(item => item.name === team);
+      return { name: team, short: String(info?.shortname || ''), logo: /^https:\/\/[a-z]\.cricapi\.com\//.test(info?.img || '') && !info.img.includes('icon512') ? info.img : null };
+    }),
     score: Array.isArray(match.score) ? match.score.map(innings => ({ inning: String(innings.inning || ''), runs: Number(innings.r || 0), wickets: Number(innings.w || 0), overs: Number(innings.o || 0) })) : [],
   };
 }

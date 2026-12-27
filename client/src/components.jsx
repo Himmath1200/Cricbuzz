@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { House, Radio, UserRound } from 'lucide-react';
 import { clearSession, getUser } from './api';
-import { overs, rate } from './format';
+import { ballClass, ballLabel, overs, rate } from './format';
 
 export function Header() {
   const [user] = useState(getUser);
@@ -23,7 +23,7 @@ export function Header() {
         ) : (
           <>
             <Link className="plain" to="/login">Log in</Link>
-            <Link className="signup" to="/signup">Join free <ArrowRight size={15} /></Link>
+            <Link className="signup" to="/signup">Join free</Link>
           </>
         )}
       </div>
@@ -32,33 +32,62 @@ export function Header() {
 }
 
 export function SourceBadge({ real = false }) {
-  return <span className={`source-badge ${real ? 'source-real' : 'source-demo'}`}><i />{real ? 'PROVIDER DATA' : 'SIMULATED DEMO'}</span>;
+  return <span className={`source-badge ${real ? 'source-real' : 'source-demo'}`}>{real ? 'REAL MATCH' : 'SIMULATED'}</span>;
 }
 
 export function Connection({ connected }) {
-  return <span className={`connection ${connected ? '' : 'off'}`} role="status">{connected ? '● LIVE' : '○ RECONNECTING'}</span>;
+  return <span className={`connection ${connected ? '' : 'off'}`} role="status"><i />{connected ? 'LIVE' : 'RECONNECTING'}</span>;
 }
 
+export function Balls({ balls }) {
+  return (
+    <div className="deliveries" aria-label="Recent deliveries">
+      {balls.length ? balls.slice(0, 6).reverse().map(ball => <span key={ball.seq} className={ballClass(ball)}>{ballLabel(ball)}</span>) : <em>Waiting for first ball</em>}
+    </div>
+  );
+}
+
+// Scoreboard for the simulated match: both teams, target and who is in the middle.
 export function Score({ state }) {
-  if (!state) return <div className="loading">Syncing simulated feed…</div>;
+  if (!state) return <div className="loading">Loading match…</div>;
   const striker = state.striker || 0;
+  const teams = [['Metro Strikers', 'M', ''], ['Harbour Hawks', 'H', 'hawks']];
   return (
     <>
-      <SourceBadge />
-      <div className="innings-line"><span>INNINGS {state.innings}</span><span>{state.battingTeam?.toUpperCase()} BATTING</span></div>
-      <div className="big-score" key={`${state.runs}-${state.wickets}`}>
-        {state.runs}<i>/</i>{state.wickets}<small>{overs(state.legalBalls)} <em>OV</em></small>
-      </div>
-      <div className="score-under">
-        <span>CRR <b>{rate(state.runs, state.legalBalls)}</b></span>
-        {state.innings === 2 && <span>NEED <b>{Math.max(0, state.target - state.runs)} off {Math.max(0, 120 - state.legalBalls)}</b></span>}
-        <span>PARTNERSHIP <b>{state.partnership}</b></span>
-      </div>
-      <div className="player-line">
-        <span>BATTING <b>{state.batters?.[striker] || '—'}* · {state.batters?.[1 - striker] || '—'}</b></span>
-        <span>BOWLER <b>{state.bowlerId || '—'}</b></span>
-      </div>
+      {teams.map(([team, initial, style]) => {
+        const batting = state.battingTeam === team;
+        const chasing = state.innings === 2 && !batting;
+        return (
+          <div className={`team-row ${batting ? 'batting' : ''}`} key={team}>
+            <span className={`team-crest ${style}`}>{initial}</span>
+            <strong>{team}</strong>
+            {batting && <b className="big-score">{state.runs}/{state.wickets}<small>({overs(state.legalBalls)} ov)</small></b>}
+            {chasing && <b className="first-score">{state.target - 1}</b>}
+            {!batting && !chasing && <span className="yet">Yet to bat</span>}
+          </div>
+        );
+      })}
+      <p className="equation">
+        {state.innings === 2
+          ? `${state.battingTeam} need ${Math.max(0, state.target - state.runs)} runs in ${Math.max(0, 120 - state.legalBalls)} balls`
+          : `First innings · run rate ${rate(state.runs, state.legalBalls)}`}
+      </p>
+      <dl className="middle">
+        <div><dt>Batting</dt><dd>{state.batters?.[striker]}* · {state.batters?.[1 - striker]}</dd></div>
+        <div><dt>Bowling</dt><dd>{state.bowlerId}</dd></div>
+        <div><dt>Partnership</dt><dd>{state.partnership}</dd></div>
+      </dl>
     </>
+  );
+}
+
+export function BottomNav() {
+  return (
+    <nav className="bottom-nav" aria-label="Sections">
+      <NavLink to="/" end><House size={20} />Scores</NavLink>
+      <NavLink to="/match/demo"><Radio size={20} />Match</NavLink>
+      <NavLink to="/login"><UserRound size={20} />Account</NavLink>
+    </nav>
   );
 }
 
@@ -66,5 +95,6 @@ export const Page = ({ children, className = 'match-page' }) => (
   <>
     <Header />
     <main className={className}>{children}</main>
+    <BottomNav />
   </>
 );
