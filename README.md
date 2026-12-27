@@ -64,6 +64,18 @@ Ask the match supports deterministic current score, current batters, run rate, c
 
 Passwords use bcrypt cost 12; signup fixes role to fan; tokens are JWT; admin authorization is server-side. Express has Helmet, origin-configured CORS, bounded JSON payloads, auth rate limiting, Zod input validation. WebSocket rejects unexpected production origins, enforces payload limits and closes slow clients. Use HTTPS/WSS and a persistent Node host in production. Simulator currently runs in one process only; do not run multiple API simulator-enabled replicas against this basic implementation.
 
+## Match centre
+
+`/match/demo` has Live, Scorecard, Stats, Predict, Leaderboard, Fan chat and Ask tabs. Predictions belong to the current simulator cycle; overs never bowled close with 0 points.
+
+## Quotas and local databases
+
+- Fan chat needs Gemini for moderation and rejects messages when it is unavailable or over quota. `CHAT_ALLOW_LOCAL_MODERATION=true` falls back to a basic word filter (much weaker).
+- AI commentary covers only wickets and sixes, at most once a minute, while someone is watching.
+- CricketData responses are cached for 15 minutes (`CRICKET_DATA_CACHE_MS`).
+- Non-Neon Postgres (for example `docker compose up -d`) works: set both `DATABASE_URL` and `DIRECT_URL` to it.
+- Run one simulator per database. Set `SIMULATOR_ENABLED=false` locally if a deployed server already uses the same database.
+
 ## Test and build commands
 
 ```powershell
@@ -72,7 +84,7 @@ npm run build
 npm run load -w server
 ```
 
-The load script samples 50 clients for 15 seconds, reporting delivery counts, estimated inter-client latency, missing events and duplicates. It requires a running seeded server. Current validation: 9 server unit/smoke tests, 1 client test, 1 Playwright navigation test and production build pass. Neon TCP/5432 egress from this runner fails, so migration/seed, API database integration, simulator and WebSocket load remain unverified.
+The load script samples 50 clients for 15 seconds, reporting delivery counts, estimated inter-client latency, missing events and duplicates. It requires a running seeded server. 
 
 ## Deployment and limits
 
@@ -85,5 +97,6 @@ Render blueprint `render.yaml` creates one Node service. Build runs `npm install
 For Render JWT environment variable, generate a secret locally in PowerShell with `$bytes = [Security.Cryptography.RandomNumberGenerator]::GetBytes(48); [Convert]::ToBase64String($bytes)` and paste the resulting single line into Render’s `JWT_SECRET` field. Keep it private; never add it to source control or Vite variables. Changing it invalidates all existing login tokens.
 
 Security note: npm production dependency audit is clean. Full audit has four high findings in Prisma 6 CLI/transitive development tooling (`deepmerge-ts`, `effect`); no vulnerable production dependency reported. Prisma 7 is the offered major fix and remains deferred until Neon migrations can be tested. Playwright E2E currently covers home navigation and signup-page entry only. Gemini remains unverified without configured credentials.
-#   C r i c b u z z  
+#   C r i c b u z z 
+ 
  

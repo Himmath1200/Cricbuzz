@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../');
 dotenv.config({ path: path.join(root, '.env') });
@@ -11,8 +12,9 @@ if (!process.env.DIRECT_URL) {
   console.error('Migration stopped: set DIRECT_URL (or Neon DATABASE_URL_UNPOOLED) to your rotated Neon direct connection string in the project-root .env.');
   process.exit(1);
 }
-const prisma = process.platform === 'win32' ? 'prisma.cmd' : 'prisma';
-const result = spawnSync(prisma, ['migrate', 'deploy', '--schema', 'prisma/schema.prisma'], { cwd: path.join(root, 'server'), stdio: 'inherit', env: process.env, shell: process.platform === 'win32' });
+// Run the Prisma CLI through Node so this works with or without npm's PATH.
+const prismaCli = createRequire(import.meta.url).resolve('prisma/build/index.js');
+const result = spawnSync(process.execPath, [prismaCli, 'migrate', 'deploy', '--schema', 'prisma/schema.prisma'], { cwd: path.join(root, 'server'), stdio: 'inherit', env: process.env });
 if (result.error) {
   console.error('Migration could not start Prisma CLI. Run npm install from the project root.');
   process.exit(1);

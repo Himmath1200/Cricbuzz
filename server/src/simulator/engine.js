@@ -20,11 +20,21 @@ export function nextDelivery(state, outcome, seq) {
   const totalRuns = outcome.batRuns + (outcome.extras || 0);
   const next = { ...state, legalBalls, runs: state.runs + totalRuns, wickets: state.wickets + Number(Boolean(outcome.wicket)), partnership: (state.partnership || 0) + totalRuns, striker: striker ^ (outcome.legal ? totalRuns % 2 : 0), seq };
   if (outcome.wicket) {
-    next.lastWicket = { batter: state.batters[striker], score: state.runs + totalRuns, over: overs(state.legalBalls) };
+    next.lastWicket = { batter: state.batters[striker], score: state.runs + totalRuns, over: overs(legalBalls) };
     next.partnership = 0;
-    if ((state.wickets + 1) < 10) { const nextBatter = state.batterIndex + 2; if (state.lineup?.[nextBatter]) { next.batters = [...state.batters]; next.batters[striker] = state.lineup[nextBatter]; next.batterIndex = nextBatter; } }
+    next.out = [...(state.out || []), state.batters[striker]];
+    const incoming = state.lineup?.find(player => !state.batters.includes(player) && !next.out.includes(player));
+    if (next.wickets < 10 && incoming) { next.batters = [...state.batters]; next.batters[striker] = incoming; }
   }
-  if (outcome.legal && legalBalls % 6 === 0) { next.bowlerIndex = ((state.bowlerIndex || 0) + 1) % Math.max(1, state.bowlers?.length || 1); }
+  // Over finished: ends change and the next bowler takes the ball.
+  if (outcome.legal && legalBalls % 6 === 0) {
+    next.striker ^= 1;
+    if (state.bowlers?.length) {
+      next.bowlerIndex = ((state.bowlerIndex || 0) + 1) % state.bowlers.length;
+      next.bowlerId = state.bowlers[next.bowlerIndex];
+    }
+  }
+  next.overStarted = !(outcome.legal && legalBalls % 6 === 0);
   next.complete = next.legalBalls >= 120 || next.wickets >= 10 || (state.innings === 2 && next.runs >= state.target);
   next.runRate = runRate(next.runs, next.legalBalls);
   next.requiredRunRate = state.innings === 2 && 120 > next.legalBalls ? runRate(Math.max(0, state.target - next.runs), 120 - next.legalBalls) : null;
