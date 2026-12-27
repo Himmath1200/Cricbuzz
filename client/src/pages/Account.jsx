@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, MessagesSquare, Target, Trophy } from 'lucide-react';
 import { api, clearSession, errorText, saveSession } from '../api';
@@ -196,26 +196,5 @@ export function ResetPage() {
         <p><Link to="/login">Go to log in</Link> · <Link to="/forgot-password">Request a new link</Link></p>
       </form>
     </AuthShell>
-  );
-}
-
-export function AdminPage() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const load = useCallback(() => api.get('/admin')
-    .then(response => { setData(response.data); setError(''); })
-    .catch(failure => setError(errorText(failure, 'Administrator login required'))), []);
-  useEffect(() => { load(); }, [load]);
-  return (
-    <Page>
-      <h1>Operations</h1>
-      {error && <div role="alert" className="notice">{error}</div>}
-      {data && (
-        <>
-          <div className="stat-grid">{Object.entries(data).map(([key, value]) => <div key={key}><span>{key}</span><b>{String(value)}</b></div>)}</div>
-          <button type="button" className="show-more" onClick={() => api.post('/matches/demo/simulate').then(load).catch(failure => setError(errorText(failure, 'Could not bowl a ball.')))}>Bowl one ball now</button>
-        </>
-      )}
-    </Page>
   );
 }

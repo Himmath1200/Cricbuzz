@@ -276,3 +276,33 @@ a.match-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px #0b231
 .policy ul { list-style: disc; padding-left: 20px; display: grid; gap: 6px; }
 .policy p { margin: 8px 0; }
 .policy a { color: var(--brand); font-weight: 700; }
+
+/* Admin dashboard */
+.admin-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.admin-head h1 { margin: 0; font-size: 26px; font-weight: 800; }
+.admin-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.admin-head button { display: inline-flex; align-items: center; gap: 7px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; font-weight: 700; color: var(--brand); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+.tiles > div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.tiles dt { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tiles dd { margin: 10px 0 0; font-size: 32px; font-weight: 700; line-height: 1.1; }
+.tile-icon { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #e6f1ec; color: var(--brand); }
+.admin-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.admin-grid .cta { display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; border: 0; }
+.admin-message { margin: 8px 0 0; text-align: center; font-size: 13px; }
+.admin-side { display: grid; gap: 12px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+.panel h2 { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+.services { list-style: none; margin: 0; padding: 0; }
+.services li { display: flex; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-weight: 500; }
+.services b { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.services b.on svg { color: #0ca30c; }
+.services b.off svg { color: var(--live); }
+.perks ul { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tiles > div { padding: 12px; }
+  .tiles dd { font-size: 26px; }
+  .admin-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-grid .perks { display: block; }
+}

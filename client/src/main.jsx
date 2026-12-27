@@ -5,7 +5,8 @@ import Home from './pages/Home';
 import MatchPage from './pages/MatchPage';
 import RealMatch from './pages/RealMatch';
 import Privacy from './pages/Privacy';
-import { AdminPage, AuthPage, ForgotPage, ResetPage } from './pages/Account';
+import AdminPage from './pages/Admin';
+import { AuthPage, ForgotPage, ResetPage } from './pages/Account';
 import './styles.css';
 
 const NotFound = () => <Page><div className="empty">That page does not exist. <Link to="/">Back to live scores</Link></div></Page>;

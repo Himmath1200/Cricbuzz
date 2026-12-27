@@ -19,6 +19,7 @@ import { currentMatches, matchDetails, useStore } from './services/cricket-provi
 import { answerQuestion, INSUFFICIENT } from './services/ask.js';
 import { buildInnings } from './services/scorecard.js';
 import { authRouter, signupUserData } from './routes/auth.js';
+import { mailConfigured } from './services/mail.js';
 
 // The Neon serverless driver only talks to Neon hosts; any other Postgres uses Prisma's own driver.
 const isNeon = /\.neon\.tech[:/?]/.test(process.env.DATABASE_URL || '');
@@ -209,7 +210,7 @@ app.post('/api/matches/:id/ask', askLimiter, async (req, res) => {
 
 app.get('/api/admin', auth, admin, async (_req, res) => {
   const [matches, users, balls, predictions, chats] = await Promise.all([prisma.match.count(), prisma.user.count(), prisma.ball.count(), prisma.prediction.count(), prisma.chatMessage.count()]);
-  res.json({ matches, users, balls, predictions, chats, connections: [...clients.values()].reduce((total, set) => total + set.size, 0), simulator: process.env.SIMULATOR_ENABLED !== 'false', ai: aiConfigured() });
+  res.json({ matches, users, balls, predictions, chats, connections: [...clients.values()].reduce((total, set) => total + set.size, 0), simulator: process.env.SIMULATOR_ENABLED !== 'false', ai: aiConfigured(), email: mailConfigured(), google: Boolean(process.env.GOOGLE_CLIENT_ID), realScores: Boolean(process.env.CRICKET_DATA_API_KEY) });
 });
 app.post('/api/matches/:id/simulate', auth, admin, async (req, res) => {
   const event = await deliver(req.params.id);
